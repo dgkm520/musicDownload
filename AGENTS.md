@@ -94,6 +94,32 @@ pub async fn parse_playlist(ctx: &Ctx, url: &str) -> anyhow::Result<Vec<Song>> /
 - 已配置 `upstream` 远端（MrsEWE44）。同步流程：`git fetch upstream` → 看 diff → 按映射改 Rust → 更新 NOTICE 基线表。
 - 新增/修改音源文件时，文件头必须保留「移植自 musicdl xxx.py，原作者 CharlesPikachu，PolyForm Noncommercial 1.0.0」注释。
 
+## 发布（GitHub Release）
+
+发布脚本：`scripts/release.py`（仅用 Python 标准库），用于创建 Release 并上传 Windows exe。
+
+前置：
+
+1. 更新 [CHANGELOG.md](./CHANGELOG.md)：把「待发布」整理为 `## [x.y.z] - YYYY-MM-DD`，并新开空「待发布」。
+2. 同步版本号：`src-tauri/Cargo.toml` 与 `src-tauri/tauri.conf.json` 的 `version` 保持一致。
+3. 构建：`cd src-tauri && cargo build --release`（产物默认上传 `target/release/musicdownload.exe`）。
+
+```bash
+python scripts/release.py                          # tag 默认 v<Cargo.toml 版本>
+python scripts/release.py --dry-run                # 只打印将要执行的动作
+python scripts/release.py --proxy http://127.0.0.1:10808   # GitHub 直连不通时走本机代理
+python scripts/release.py --force                  # Release 已存在时替换同名资产
+python scripts/release.py --tag v1.0.1 --notes-file notes.md --asset path/to/app.exe
+```
+
+- **Token**：优先读 `GITHUB_TOKEN` / `GH_TOKEN`；没有则用 `git credential fill`
+  （Windows 下即 Git Credential Manager 中保存的 github.com 凭据）。脚本不会把 token 写入文件或日志。
+- **资产命名**：默认 `MusicDownload-<tag>-windows-x64.exe`；脚本会把文件大小与 SHA256 写入 Release 说明并校验上传大小。
+- **说明来源**：默认自动截取 `CHANGELOG.md` 中对应版本的章节作为 Release notes。
+- **代理**：脚本不内置代理；直连不通时用 `--proxy`，或设置 `HTTPS_PROXY` 环境变量。
+- 发布成功后可 `git fetch --tags` 同步远端 tag。
+- 发布属于外部可见操作，**只在用户明确下达发布指令时执行**。
+
 ## Git 与提交
 
 - `origin` = `https://github.com/dgkm520/musicDownload.git`，`upstream` = 原项目。

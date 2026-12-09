@@ -5,6 +5,11 @@
 
 ## 待发布
 
+### 新增
+
+- 新增 `scripts/release.py`：一键创建 GitHub Release 并上传 exe（token 取自 `GITHUB_TOKEN` 或 git 凭据，
+  自动读取版本/CHANGELOG、支持 `--proxy` / `--dry-run` / `--force`）。
+
 ## [1.0.0] - 2026-12-09
 
 首个 Rust 版本，对应上游基线：MusicDownload `master@4e46b11`、musicdl `v2.14.2@e204b2e`（见 NOTICE.md）。
