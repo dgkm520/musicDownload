@@ -1,0 +1,6 @@
+# 注：Rust 版 src-tauri/src/sources 对照的上游为 musicdl v2.14.2
+# （master @ e204b2e2c3592d577b8e8443a407a2819dc07882，2026-11-20），详见 NOTICE.md
+requests
+PyQt5
+musicdl
+PySide6
