@@ -191,7 +191,7 @@ def main() -> None:
 
     if args.force:
         for existing in release.get("assets", []):
-            if existing["name"] == asset_name:
+            if existing["name"] in (asset_name, asset_name + ".sha256"):
                 api(
                     opener,
                     token,
@@ -199,7 +199,7 @@ def main() -> None:
                     % (REPO, existing["id"]),
                     "DELETE",
                 )
-                print("deleted old asset:", asset_name)
+                print("deleted old asset:", existing["name"])
 
     upload = "https://uploads.github.com/repos/%s/releases/%d/assets?name=%s" % (
         REPO,
@@ -212,6 +212,17 @@ def main() -> None:
 
     if uploaded["size"] != len(blob):
         sys.exit("校验失败：远端大小 %d != 本地 %d" % (uploaded["size"], len(blob)))
+
+    # 同时上传 .sha256，供内置更新器做完整性校验
+    sha_name = asset_name + ".sha256"
+    sha_bytes = ("%s  %s\n" % (sha256, asset_name)).encode("utf-8")
+    sha_upload = "https://uploads.github.com/repos/%s/releases/%d/assets?name=%s" % (
+        REPO,
+        release["id"],
+        urllib.parse.quote(sha_name),
+    )
+    sha_asset = json.load(api(opener, token, sha_upload, "POST", sha_bytes, "text/plain"))
+    print("uploaded:", sha_asset["name"], sha_asset["size"])
     print("OK")
 
 
