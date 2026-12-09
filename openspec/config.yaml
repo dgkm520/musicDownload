@@ -1,0 +1,35 @@
+schema: spec-driven
+
+context: |
+  项目：MusicDownload，Rust + Tauri 2 桌面应用。后端在 src-tauri/（src/sources/ 为 17 个音源），
+  静态前端在 ui/（无 npm 构建，编译期嵌入）。
+  音源逻辑移植自 musicdl（原作者 CharlesPikachu，PolyForm Noncommercial 1.0.0），文件头署名不得移除。
+  约束的唯一来源是仓库根目录 AGENTS.md：仓库结构、构建命令、Rust 与前端约定、音源实测状态、发布与上游同步都在那里，
+  本目录的 artifacts 只引用、不复述。
+  可用验证手段：cd src-tauri && cargo build、cargo test、cargo run --bin probe（真实搜索或落盘）、
+  WebView2 CDP 端到端、python scripts/release.py --dry-run；macOS 产物只能靠 release-macos workflow。
+
+rules:
+  proposal:
+    - 正文用中文；结构关键字与标题保持英文（## Why、## What Changes、## Capabilities、## Impact）。
+    - 必须写清受影响的文件或模块路径，以及打算用什么手段验证。
+  specs:
+    - 正文用中文；结构关键字保持英文（## Purpose、## Requirements、## ADDED/MODIFIED/REMOVED/RENAMED Requirements、### Requirement:、#### Scenario:、WHEN/THEN）。
+    - 每条 Requirement 至少一个 Scenario；描述可观察行为，不写实现细节。
+    - 现状规格必须能在代码里找到依据，写完在回复里给出文件与行号。
+  design:
+    - 正文用中文；结构关键字保持英文（## Context、## Goals / Non-Goals、## Decisions、## Risks / Trade-offs）。
+    - 只写有取舍的决策；能直接从代码得出的事实不要重复。
+  tasks:
+    - 正文用中文；任务写成 `- [ ] 编号 描述`，编号连续。
+    - 每个任务写明验证方式（cargo test / probe / CDP / dry-run），完成时把验证结果记在同一行。
+
+operations:
+  apply:
+    guidance:
+      - 改动落在正确的层：音源解析进 src-tauri/src/sources/，网络与探测进 http.rs，命令与前后端契约进 commands.rs / song.rs，ui/ 只做渲染与交互。
+      - 声称完成前本地验证，并把结果写进 tasks.md；区分夹具证据与现场证据。
+  archive:
+    guidance:
+      - 归档前后各跑一次 openspec validate <change> --strict。
+      - MODIFIED Requirements 是整块替换，必须保留原场景名，否则 archive 会中止。
