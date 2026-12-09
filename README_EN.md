@@ -77,7 +77,11 @@ cargo tauri build
 2. Type a keyword and press Enter, or switch to "Parse playlist link" and paste a playlist URL;
 3. Check songs (or use the right-click menu to select all), choose the download scope, and click "Download selected".
 
-The default save directory is `已下载音乐/` next to the executable.
+The source card has a "Select all" toggle; the top-right corner shows the version and an update entry
+(icon only when up to date, text when a new version is found). Clicking it opens the update center with the
+embedded changelog (set `HTTPS_PROXY` before launch if GitHub is slow/blocked).
+
+The default save directory is `已下载音乐/` next to the executable (`~/Music/MusicDownload` on macOS).
 
 ### Source porting status (tested locally, Dec 2026)
 

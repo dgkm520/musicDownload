@@ -11,6 +11,11 @@
   自动读取版本/CHANGELOG、支持 `--proxy` / `--dry-run` / `--force`）。
 - 新增 `.github/workflows/release-macos.yml`：在 macOS Runner 构建 arm64 / x64 两个未签名 dmg 并附加到指定 Release。
 - macOS 适配：新增 `tauri.macos.conf.json` 与 `icon.icns`；保存目录改为 `~/Music/MusicDownload`；打开目录改用 `open`。
+- 界面：音乐源区域新增「全选 / 取消全选」按钮；底部显示版本号。
+- 新增应用内在线更新：顶部入口（已最新仅显示小图标，有新版显示文字），更新中心读取内置 `CHANGELOG.md`
+  并按 Markdown 渲染更新日志；检查 GitHub 最新 Release（API 受限时自动回退网页），按平台下载并校验
+  `.sha256`；Windows 自替换重启，macOS 打开 dmg 引导覆盖。
+- 发布脚本 `release.py` 同步上传 `<资产>.sha256`，供更新器校验。
 
 ## [1.0.0] - 2026-12-09
 
