@@ -24,6 +24,14 @@ const state = {
   sortDir: 1,
   busy: false,
   autoDownload: false,
+  version: '',
+  updateInfo: null,
+  updateChecking: false,
+  updateError: null,
+  releases: [],
+  releasesPage: 1,
+  releasesHasMore: false,
+  releasesLoading: false,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -33,12 +41,38 @@ const $ = (id) => document.getElementById(id);
 async function init() {
   state.sources = appIsTauri ? await tauriInvoke('list_sources') : DEMO_SOURCES;
   state.saveDir = appIsTauri ? await tauriInvoke('default_dir') : 'D:\\demo\\已下载音乐';
+  state.version = appIsTauri ? await tauriInvoke('app_version') : '1.0.0';
   $('save-dir').value = state.saveDir;
+  $('version-label').textContent = `v${state.version}`;
+  document.title = `🎵 音乐下载器 v${state.version}`;
   renderSources();
   bindEvents();
   if (tauriListen) {
     await tauriListen('dl-progress', (event) => onDownloadProgress(event.payload));
+    await tauriListen('update-progress', (event) => onUpdateProgress(event.payload));
   }
+  if (appIsTauri) {
+    refreshUpdateInfo(true);
+    // 启动时网络偶发失败，补一次静默重试
+    setTimeout(() => {
+      if (!state.updateInfo && !state.updateChecking) refreshUpdateInfo(true);
+    }, 4000);
+  }
+}
+
+function allSourcesSelected() {
+  return state.sources.length > 0 && state.sources.every((s) => state.selected.has(s.id));
+}
+
+function updateSelectAllLabel() {
+  const btn = $('select-all-sources');
+  if (btn) btn.textContent = allSourcesSelected() ? '取消全选' : '全选';
+}
+
+function toggleAllSources() {
+  if (allSourcesSelected()) state.selected.clear();
+  else state.sources.forEach((s) => state.selected.add(s.id));
+  renderSources();
 }
 
 function renderSources() {
@@ -54,11 +88,13 @@ function renderSources() {
       if (input.checked) state.selected.add(src.id);
       else state.selected.delete(src.id);
       label.classList.toggle('checked', input.checked);
+      updateSelectAllLabel();
     });
     label.appendChild(input);
     label.appendChild(document.createTextNode(src.cn));
     box.appendChild(label);
   }
+  updateSelectAllLabel();
 }
 
 function bindEvents() {
@@ -73,6 +109,19 @@ function bindEvents() {
 
   $('auto-download').addEventListener('change', (e) => {
     state.autoDownload = e.target.checked;
+  });
+
+  $('select-all-sources').addEventListener('click', toggleAllSources);
+  $('update-entry').addEventListener('click', openUpdateCenter);
+  $('uc-close').addEventListener('click', closeUpdateCenter);
+  $('uc-check').addEventListener('click', () => refreshUpdateInfo(false));
+  $('uc-update-now').addEventListener('click', startUpdate);
+  $('uc-site').addEventListener('click', () => {
+    const url =
+      (state.updateInfo && state.updateInfo.htmlUrl) ||
+      'https://github.com/dgkm520/musicDownload/releases';
+    if (appIsTauri) tauriInvoke('open_url', { url }).catch(() => {});
+    else window.open(url, '_blank');
   });
 
   $('search-btn').addEventListener('click', doSearch);
@@ -99,7 +148,10 @@ function bindEvents() {
 
   document.addEventListener('click', () => hideContextMenu());
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') hideContextMenu();
+    if (e.key === 'Escape') {
+      hideContextMenu();
+      if (!$('update-center').classList.contains('hidden')) closeUpdateCenter();
+    }
   });
   window.addEventListener('blur', hideContextMenu);
 }
@@ -430,6 +482,302 @@ function onDownloadProgress(payload) {
   $('progress-detail').textContent = `${payload.done}/${payload.total}  ${payload.current}`;
 }
 
+/* ---------- 在线更新 ---------- */
+
+function formatMb(bytes) {
+  return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
+}
+
+function onUpdateProgress(payload) {
+  if (!payload) return;
+  const card = $('progress-card');
+  if (card.classList.contains('hidden')) return;
+  const bar = $('progress-bar');
+  bar.classList.remove('indeterminate');
+  const percent = payload.total > 0 ? (payload.downloaded / payload.total) * 100 : 0;
+  bar.style.width = `${percent}%`;
+  $('progress-detail').textContent =
+    payload.total > 0
+      ? `${formatMb(payload.downloaded)} / ${formatMb(payload.total)}（${percent.toFixed(1)}%）`
+      : formatMb(payload.downloaded);
+}
+
+function escapeHtml(text) {
+  return String(text).replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  }[c]));
+}
+
+function formatDate(iso) {
+  return (iso || '').slice(0, 10);
+}
+
+function inlineMarkdown(text) {
+  return escapeHtml(text)
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+}
+
+function renderMarkdown(markdown) {
+  const lines = String(markdown).split('\n');
+  const out = [];
+  let inList = false;
+  let inCode = false;
+  let codeLines = [];
+  const closeList = () => {
+    if (inList) {
+      out.push('</ul>');
+      inList = false;
+    }
+  };
+  for (const raw of lines) {
+    const line = raw.replace(/\s+$/, '');
+    if (line.startsWith('```')) {
+      if (inCode) {
+        out.push(`<pre>${escapeHtml(codeLines.join('\n'))}</pre>`);
+        codeLines = [];
+        inCode = false;
+      } else {
+        closeList();
+        inCode = true;
+      }
+      continue;
+    }
+    if (inCode) {
+      codeLines.push(raw);
+      continue;
+    }
+    if (!line.trim()) {
+      closeList();
+      continue;
+    }
+    const heading = line.match(/^(#{1,4})\s+(.*)$/);
+    if (heading) {
+      closeList();
+      const level = Math.min(heading[1].length + 2, 6);
+      out.push(`<h${level}>${inlineMarkdown(heading[2])}</h${level}>`);
+      continue;
+    }
+    const item = line.match(/^[-*]\s+(.*)$/);
+    if (item) {
+      if (!inList) {
+        out.push('<ul>');
+        inList = true;
+      }
+      out.push(`<li>${inlineMarkdown(item[1])}</li>`);
+      continue;
+    }
+    closeList();
+    out.push(`<p>${inlineMarkdown(line)}</p>`);
+  }
+  closeList();
+  if (inCode) out.push(`<pre>${escapeHtml(codeLines.join('\n'))}</pre>`);
+  return out.join('');
+}
+
+function renderUpdateEntry() {
+  const btn = $('update-entry');
+  const label = $('update-label');
+  btn.classList.remove('has-update', 'checking');
+  if (state.updateChecking) {
+    btn.classList.add('checking');
+    label.classList.add('hidden');
+    btn.title = '正在检查更新…';
+    return;
+  }
+  const info = state.updateInfo;
+  if (info && info.hasUpdate) {
+    btn.classList.add('has-update');
+    label.textContent = `发现新版本 ${info.latest}`;
+    label.classList.remove('hidden');
+    btn.title = `点击查看更新（当前 v${info.current}）`;
+    return;
+  }
+  label.classList.add('hidden');
+  if (info) btn.title = `已是最新版本 v${info.current}`;
+  else if (state.updateError) btn.title = '检查更新失败，点击重试';
+  else btn.title = '检查更新';
+}
+
+async function refreshUpdateInfo(silent) {
+  if (!appIsTauri) return null;
+  state.updateChecking = true;
+  renderUpdateEntry();
+  try {
+    const info = await tauriInvoke('check_update');
+    state.updateInfo = info;
+    state.updateError = null;
+    if (!silent) {
+      toast(info.hasUpdate ? `发现新版本 ${info.latest}` : `已是最新版本 v${info.current}`);
+    }
+    return info;
+  } catch (err) {
+    state.updateError = String(err);
+    if (!silent) showInfo('检查更新失败', String(err));
+    return null;
+  } finally {
+    state.updateChecking = false;
+    renderUpdateEntry();
+    renderUpdateCenterHeader();
+  }
+}
+
+function openUpdateCenter() {
+  $('overlay').classList.remove('hidden');
+  $('progress-card').classList.add('hidden');
+  $('modal').classList.add('hidden');
+  $('update-center').classList.remove('hidden');
+  renderUpdateCenterHeader();
+  loadReleases(true);
+  refreshUpdateInfo(true);
+}
+
+function closeUpdateCenter() {
+  $('update-center').classList.add('hidden');
+  if (
+    $('modal').classList.contains('hidden') &&
+    $('progress-card').classList.contains('hidden')
+  ) {
+    $('overlay').classList.add('hidden');
+  }
+}
+
+function renderUpdateCenterHeader() {
+  const info = state.updateInfo;
+  const badge = $('uc-badge');
+  const nowBtn = $('uc-update-now');
+  if (info && info.hasUpdate) {
+    badge.textContent = '1 项可用更新';
+    badge.classList.remove('hidden');
+    nowBtn.textContent = `立即更新到 ${info.latest}`;
+    nowBtn.classList.remove('hidden');
+  } else {
+    badge.classList.add('hidden');
+    nowBtn.classList.add('hidden');
+  }
+}
+
+async function loadReleases(reset) {
+  if (!appIsTauri) {
+    $('uc-list').innerHTML = '<div class="uc-empty">浏览器预览模式不加载更新日志</div>';
+    return;
+  }
+  if (state.releasesLoading) return;
+  state.releasesLoading = true;
+  if (reset) {
+    state.releases = [];
+    state.releasesPage = 1;
+    state.releasesHasMore = false;
+    $('uc-list').innerHTML = '<div class="uc-empty">加载中...</div>';
+  }
+  const page = reset ? 1 : state.releasesPage;
+  try {
+    const res = await tauriInvoke('list_releases', { page });
+    state.releases = reset ? res.entries : state.releases.concat(res.entries);
+    state.releasesHasMore = !!res.hasMore;
+    state.releasesPage = page + 1;
+    renderReleases();
+  } catch (err) {
+    $('uc-list').innerHTML = `<div class="uc-empty">加载更新日志失败：${escapeHtml(String(err))}</div>`;
+  } finally {
+    state.releasesLoading = false;
+  }
+}
+
+function renderReleases() {
+  const list = $('uc-list');
+  list.innerHTML = '';
+  if (!state.releases.length) {
+    list.innerHTML = '<div class="uc-empty">暂无更新日志</div>';
+    return;
+  }
+  for (const rel of state.releases) {
+    const item = document.createElement('div');
+    item.className = 'uc-item';
+
+    const head = document.createElement('div');
+    head.className = 'uc-item-head';
+
+    const tag = document.createElement('span');
+    tag.className = 'uc-tag';
+    tag.textContent = rel.tag || rel.name;
+    head.appendChild(tag);
+
+    const isLatest =
+      rel.isLatest || (state.updateInfo && rel.tag === state.updateInfo.latest);
+    if (isLatest) {
+      const badge = document.createElement('span');
+      badge.className = 'uc-new';
+      badge.textContent = 'NEW';
+      head.appendChild(badge);
+    }
+
+    const date = document.createElement('span');
+    date.className = 'uc-date';
+    date.textContent = rel.publishedAt ? `发布于 ${formatDate(rel.publishedAt)}` : '';
+    head.appendChild(date);
+
+    const chev = document.createElement('span');
+    chev.className = 'uc-chev';
+    chev.textContent = '▾';
+    head.appendChild(chev);
+
+    head.addEventListener('click', () => item.classList.toggle('expanded'));
+
+    const notes = document.createElement('div');
+    notes.className = 'uc-notes';
+    notes.innerHTML = renderMarkdown(rel.notes || '暂无更新说明');
+
+    item.appendChild(head);
+    item.appendChild(notes);
+    list.appendChild(item);
+  }
+
+  if (state.releasesHasMore) {
+    const more = document.createElement('button');
+    more.className = 'uc-more';
+    more.textContent = '加载更多';
+    more.addEventListener('click', () => loadReleases(false));
+    list.appendChild(more);
+  }
+}
+
+async function startUpdate() {
+  const info = state.updateInfo;
+  if (!info || !info.hasUpdate) {
+    toast('已是最新版本');
+    return;
+  }
+  if (!info.assetUrl) {
+    showInfo('无法更新', '该版本没有适用于当前系统的安装包。');
+    return;
+  }
+  const body = `${info.notes || '暂无更新说明'}\n\n是否立即下载并安装？`;
+  if (!(await showConfirm(`更新到 ${info.latest}`, body))) return;
+  closeUpdateCenter();
+  showProgress(`正在下载 ${info.latest}...`, '');
+  try {
+    const path = await tauriInvoke('download_update', {
+      url: info.assetUrl,
+      name: info.assetName,
+    });
+    hideProgress();
+    const result = await tauriInvoke('install_update', { path });
+    if (result === 'opened-dmg') {
+      showInfo('更新已下载', '已打开安装镜像。请将 MusicDownload 拖入「应用程序」并替换旧版本。');
+    } else {
+      showInfo('更新中', '安装包已就绪，应用即将重启完成更新。');
+    }
+  } catch (err) {
+    hideProgress();
+    showInfo('更新失败', String(err));
+  }
+}
+
 /* ---------- 弹窗 ---------- */
 
 let modalResolve = null;
@@ -448,6 +796,7 @@ function showConfirm(title, body) {
 function openModal(title, body, withCancel) {
   $('overlay').classList.remove('hidden');
   $('progress-card').classList.add('hidden');
+  $('update-center').classList.add('hidden');
   $('modal').classList.remove('hidden');
   $('modal-title').textContent = title;
   $('modal-body').textContent = body;
@@ -471,6 +820,7 @@ $('modal-cancel').addEventListener('click', () => closeModal(false));
 function showProgress(title, dir) {
   $('overlay').classList.remove('hidden');
   $('modal').classList.add('hidden');
+  $('update-center').classList.add('hidden');
   $('progress-card').classList.remove('hidden');
   $('progress-title').textContent = title;
   $('progress-dir').textContent = dir ? `保存到：${dir}` : '';
@@ -482,7 +832,12 @@ function showProgress(title, dir) {
 
 function hideProgress() {
   $('progress-card').classList.add('hidden');
-  if ($('modal').classList.contains('hidden')) $('overlay').classList.add('hidden');
+  if (
+    $('modal').classList.contains('hidden') &&
+    $('update-center').classList.contains('hidden')
+  ) {
+    $('overlay').classList.add('hidden');
+  }
 }
 
 let toastTimer = null;
