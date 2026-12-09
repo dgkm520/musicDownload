@@ -2,3 +2,12 @@
 /build
 /dist
 /*.spec
+target/
+**/target/
+*.pdb
+__pycache__/
+*.pyc
+python/build/
+python/dist/
+python/*.spec
+src-tauri/logs/
