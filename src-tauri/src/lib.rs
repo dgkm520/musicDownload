@@ -1,0 +1,21 @@
+pub mod commands;
+pub mod http;
+pub mod song;
+pub mod sources;
+pub mod util;
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .invoke_handler(tauri::generate_handler![
+            commands::list_sources,
+            commands::search,
+            commands::download,
+            commands::default_dir,
+            commands::pick_dir,
+            commands::reveal
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}

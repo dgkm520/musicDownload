@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>🎵 音乐下载器</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main id="app">
+    <section class="card source-card">
+      <h2 class="card-title">选择音乐源</h2>
+      <div id="source-list" class="chips"></div>
+    </section>
+
+    <section class="toolbar">
+      <label class="field">
+        <span>单源获取数量：</span>
+        <input id="limit" type="number" min="1" max="100" value="10" class="spin" />
+        <span class="suffix">条</span>
+      </label>
+      <label class="field grow">
+        <span>保存目录：</span>
+        <input id="save-dir" type="text" readonly class="dir-input" />
+      </label>
+      <button id="browse" class="btn ghost">📁 浏览…</button>
+      <label class="auto-download">
+        <input id="auto-download" type="checkbox" />
+        <span>🚀 搜索后自动下载全部</span>
+      </label>
+    </section>
+
+    <section class="search-row">
+      <select id="search-mode" class="combo">
+        <option value="search">搜索歌曲</option>
+        <option value="playlist">解析歌单链接</option>
+      </select>
+      <input id="search-input" type="text" class="search-input"
+             placeholder="请输入关键词或输入歌单链接，按回车键也可搜索..." />
+      <button id="search-btn" class="btn primary">🔍 立即搜索</button>
+    </section>
+
+    <section class="download-row">
+      <label class="field">
+        <span>下载范围：</span>
+        <select id="download-scope" class="combo">
+          <option value="checked">勾选</option>
+          <option value="all">全选</option>
+          <option value="unchecked">未勾选</option>
+        </select>
+      </label>
+      <span id="result-count" class="result-count"></span>
+      <button id="download-btn" class="btn primary" disabled>⬇️ 下载选中内容</button>
+    </section>
+
+    <section class="card table-card">
+      <div class="table-wrap">
+        <table id="results">
+          <thead>
+            <tr>
+              <th class="col-check">选择</th>
+              <th class="col-cover">专辑封面</th>
+              <th data-sort="name" class="col-name">歌曲名</th>
+              <th data-sort="singers" class="col-singers">歌手</th>
+              <th data-sort="album" class="col-album">专辑</th>
+              <th data-sort="format" class="col-format">格式</th>
+              <th data-sort="size" class="col-size">大小</th>
+              <th data-sort="duration" class="col-duration">时长</th>
+              <th data-sort="source" class="col-source">来源</th>
+            </tr>
+          </thead>
+          <tbody id="results-body"></tbody>
+        </table>
+        <div id="empty-hint" class="empty-hint">搜索后结果会显示在这里</div>
+      </div>
+    </section>
+  </main>
+
+  <div id="overlay" class="overlay hidden">
+    <div id="progress-card" class="progress-card hidden">
+      <div id="progress-title" class="progress-title">处理中…</div>
+      <div id="progress-dir" class="progress-dir"></div>
+      <div class="progress-track">
+        <div id="progress-bar" class="progress-bar indeterminate"></div>
+      </div>
+      <div id="progress-detail" class="progress-detail"></div>
+    </div>
+
+    <div id="modal" class="modal hidden">
+      <div id="modal-title" class="modal-title"></div>
+      <div id="modal-body" class="modal-body"></div>
+      <div class="modal-actions">
+        <button id="modal-cancel" class="btn ghost hidden">取消</button>
+        <button id="modal-ok" class="btn primary">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="context-menu" class="context-menu hidden"></div>
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
