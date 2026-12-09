@@ -120,6 +120,17 @@ python scripts/release.py --tag v1.0.1 --notes-file notes.md --asset path/to/app
 - 发布成功后可 `git fetch --tags` 同步远端 tag。
 - 发布属于外部可见操作，**只在用户明确下达发布指令时执行**。
 
+### macOS 构建（GitHub Actions）
+
+Windows 本机无法产出 `.app/.dmg`，使用 [.github/workflows/release-macos.yml](./.github/workflows/release-macos.yml)：
+
+- 运行环境 `macos-14`，矩阵构建 `aarch64-apple-darwin` 与 `x86_64-apple-darwin` 两个 dmg（未签名）。
+- 触发：Actions → `release-macos` → Run workflow，填入已存在的 Release tag（如 `v1.0.0`）；
+  脚本会把 `MusicDownload-<tag>-macos-arm64.dmg` / `-x64.dmg` 及 `.sha256` 上传到该 Release（`--clobber` 覆盖同名资产）。
+- macOS 专属配置在 `src-tauri/tauri.macos.conf.json`（`targets: ["app","dmg"]` + `icon.icns`）。
+- macOS 保存目录为 `~/Music/MusicDownload`（`.app` 包内不可写）；`reveal` 使用 `open` 命令。
+- 未签名包首次打开：右键 → 打开，或 `xattr -dr com.apple.quarantine /Applications/MusicDownload.app`。
+
 ## Git 与提交
 
 - `origin` = `https://github.com/dgkm520/musicDownload.git`，`upstream` = 原项目。

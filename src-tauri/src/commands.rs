@@ -242,12 +242,23 @@ pub async fn download(app: AppHandle, songs: Vec<Song>, dir: String) -> Download
 
 #[tauri::command]
 pub fn default_dir() -> String {
-    let base = std::env::current_exe()
-        .ok()
-        .and_then(|p| p.parent().map(|p| p.to_path_buf()))
-        .or_else(|| std::env::current_dir().ok())
-        .unwrap_or_else(|| PathBuf::from("."));
-    let dir = base.join("已下载音乐");
+    #[cfg(target_os = "macos")]
+    let dir = {
+        // macOS 不允许写入 .app 包内部，放到 ~/Music/MusicDownload
+        let home = std::env::var_os("HOME")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from("."));
+        home.join("Music").join("MusicDownload")
+    };
+    #[cfg(not(target_os = "macos"))]
+    let dir = {
+        let base = std::env::current_exe()
+            .ok()
+            .and_then(|p| p.parent().map(|p| p.to_path_buf()))
+            .or_else(|| std::env::current_dir().ok())
+            .unwrap_or_else(|| PathBuf::from("."));
+        base.join("已下载音乐")
+    };
     let _ = std::fs::create_dir_all(&dir);
     dir.to_string_lossy().to_string()
 }
@@ -271,7 +282,11 @@ pub fn reveal(path: String) {
     {
         let _ = std::process::Command::new("explorer").arg(path).spawn();
     }
-    #[cfg(not(target_os = "windows"))]
+    #[cfg(target_os = "macos")]
+    {
+        let _ = std::process::Command::new("open").arg(path).spawn();
+    }
+    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
     {
         let _ = std::process::Command::new("xdg-open").arg(path).spawn();
     }

@@ -61,6 +61,8 @@ cargo build --release
 # Output: src-tauri/target/release/musicdownload.exe
 ```
 
+macOS builds (unsigned arm64 / x64 dmg) are produced by GitHub Actions; see [Releases](https://github.com/dgkm520/musicDownload/releases).
+
 Bundle an installer (optional, requires Tauri CLI):
 
 ```bash

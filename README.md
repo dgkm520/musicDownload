@@ -62,6 +62,8 @@ cargo build --release
 # 产物：src-tauri/target/release/musicdownload.exe（实测约 6 MB）
 ```
 
+macOS 版（arm64 / x64 未签名 dmg）由 GitHub Actions 构建，见 [Releases](https://github.com/dgkm520/musicDownload/releases)。
+
 打包安装程序（可选，需要 Tauri CLI）：
 
 ```bash

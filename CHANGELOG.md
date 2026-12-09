@@ -9,6 +9,8 @@
 
 - 新增 `scripts/release.py`：一键创建 GitHub Release 并上传 exe（token 取自 `GITHUB_TOKEN` 或 git 凭据，
   自动读取版本/CHANGELOG、支持 `--proxy` / `--dry-run` / `--force`）。
+- 新增 `.github/workflows/release-macos.yml`：在 macOS Runner 构建 arm64 / x64 两个未签名 dmg 并附加到指定 Release。
+- macOS 适配：新增 `tauri.macos.conf.json` 与 `icon.icns`；保存目录改为 `~/Music/MusicDownload`；打开目录改用 `open`。
 
 ## [1.0.0] - 2026-12-09
 
