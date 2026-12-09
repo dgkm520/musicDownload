@@ -11,3 +11,6 @@ python/build/
 python/dist/
 python/*.spec
 src-tauri/logs/
+
+# 本机专属指令，不入库
+AGENTS.local.md

@@ -225,7 +225,8 @@ Windows 本机无法产出 `.app/.dmg`，使用 [.github/workflows/release-macos
 ## Git 与提交
 
 - `origin` = `https://github.com/dgkm520/musicDownload.git`，`upstream` = 原项目。
-- **没有明确指令不要 commit/push**；提交遵循用户的约定式提交格式与署名要求。
+- **没有明确指令不要 commit/push**；提交用约定式前缀 + 中文正文列要点，署名要求见本机的
+  `AGENTS.local.md`（不入库）。
 - 不要提交 `src-tauri/target/`、`src-tauri/logs/`、`python/build|dist/`。
 
 ## 测试要求
