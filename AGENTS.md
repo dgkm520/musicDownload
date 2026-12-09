@@ -163,7 +163,8 @@ pub async fn parse_playlist(ctx: &Ctx, url: &str) -> anyhow::Result<Vec<Song>> /
 
 ## 发布（GitHub Release）
 
-发布脚本：`scripts/release.py`（仅用 Python 标准库），用于创建 Release 并上传 Windows exe。
+发布脚本：`scripts/release.py`（仅用 Python 标准库），把整套发版流程固化在仓库内：
+上传 Windows 包 → 触发 macOS Actions 构建并等待 → 校验资产 → 统一回填三平台下载说明。
 
 前置：
 
@@ -172,17 +173,22 @@ pub async fn parse_playlist(ctx: &Ctx, url: &str) -> anyhow::Result<Vec<Song>> /
 3. 构建：`cd src-tauri && cargo build --release`（产物默认上传 `target/release/musicdownload.exe`）。
 
 ```bash
-python scripts/release.py                          # tag 默认 v<Cargo.toml 版本>
+# 完整发版：Windows 上传 + 触发 macOS 构建 + 等待 + 回填三平台说明
+python scripts/release.py --macos --force --proxy http://127.0.0.1:10808
+
+# 其他常用
+python scripts/release.py                          # 只上传 Windows 资产
+python scripts/release.py --body-only --proxy ...  # 仅按现有资产重建 Release 说明
 python scripts/release.py --dry-run                # 只打印将要执行的动作
-python scripts/release.py --proxy http://127.0.0.1:10808   # GitHub 直连不通时走本机代理
-python scripts/release.py --force                  # Release 已存在时替换同名资产
 python scripts/release.py --tag v1.0.1 --notes-file notes.md --asset path/to/app.exe
+python scripts/release.py --macos --ref master --timeout-min 60 --workflow release-macos.yml
 ```
 
 - **Token**：优先读 `GITHUB_TOKEN` / `GH_TOKEN`；没有则用 `git credential fill`
   （Windows 下即 Git Credential Manager 中保存的 github.com 凭据）。脚本不会把 token 写入文件或日志。
-- **资产命名**：默认 `MusicDownload-<tag>-windows-x64.exe`；脚本会把文件大小与 SHA256 写入 Release 说明并校验上传大小。
-- **说明来源**：默认自动截取 `CHANGELOG.md` 中对应版本的章节作为 Release notes。
+- **资产命名**：`MusicDownload-<tag>-windows-x64.exe`、`-macos-arm64.dmg`、`-macos-x64.dmg`；脚本会为每个资产上传 `.sha256` 并校验大小。
+- **说明来源**：默认自动截取 `CHANGELOG.md` 中对应版本的章节；`--macos` 完成后会按实际资产重建三平台下载表与哈希（`--body-only` 可单独刷新）。
+- **macOS 构建**：`--macos` 通过 workflow_dispatch 触发 `.github/workflows/release-macos.yml`，轮询到结束并校验 dmg 资产存在；失败会直接报出 Actions 链接。
 - **代理**：脚本不内置代理；直连不通时用 `--proxy`，或设置 `HTTPS_PROXY` 环境变量。
 - 发布成功后可 `git fetch --tags` 同步远端 tag。
 - 发布属于外部可见操作，**只在用户明确下达发布指令时执行**。
@@ -191,9 +197,11 @@ python scripts/release.py --tag v1.0.1 --notes-file notes.md --asset path/to/app
 
 Windows 本机无法产出 `.app/.dmg`，使用 [.github/workflows/release-macos.yml](./.github/workflows/release-macos.yml)：
 
-- 运行环境 `macos-14`，矩阵构建 `aarch64-apple-darwin` 与 `x86_64-apple-darwin` 两个 dmg（未签名）。
-- 触发：Actions → `release-macos` → Run workflow，填入已存在的 Release tag（如 `v1.0.0`）；
-  脚本会把 `MusicDownload-<tag>-macos-arm64.dmg` / `-x64.dmg` 及 `.sha256` 上传到该 Release（`--clobber` 覆盖同名资产）。
+- 运行环境 `macos-latest`（`macos-14` 镜像已不受 GitHub Actions 支持），矩阵构建
+  `aarch64-apple-darwin` 与 `x86_64-apple-darwin` 两个 dmg（未签名）。
+- 触发：推荐 `python scripts/release.py --macos ...`（自动 dispatch + 等待 + 回填说明）；
+  也可在 Actions 页面手动运行 `release-macos` 并填入已存在的 Release tag。
+  工作流会把 `MusicDownload-<tag>-macos-arm64.dmg` / `-x64.dmg` 及 `.sha256` 上传到该 Release（`--clobber`）。
 - macOS 专属配置在 `src-tauri/tauri.macos.conf.json`（`targets: ["app","dmg"]` + `icon.icns`）。
 - macOS 保存目录为 `~/Music/MusicDownload`（`.app` 包内不可写）；`reveal` 使用 `open` 命令。
 - 未签名包首次打开：右键 → 打开，或 `xattr -dr com.apple.quarantine /Applications/MusicDownload.app`。
