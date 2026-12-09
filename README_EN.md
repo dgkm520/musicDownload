@@ -5,28 +5,33 @@
 </p>
 
 <p align="center">
-<a href="https://peps.python.org/pep-0719"><img alt="PyPI - Python Version" src="https://img.shields.io/pypi/pyversions/musicdl">
-</a>
- <a href="https://pypi.org/project/musicdl"><img alt="PyPI - Version" src="https://img.shields.io/pypi/v/musicdl">
-</a>
- <a href="https://github.com/MrsEWE44/musicDownload/releases"><img alt="GitHub Release" src="https://img.shields.io/github/v/release/MrsEWE44/musicDownload"></a>
- <a><img alt="GitHub Repo stars" src="https://img.shields.io/github/stars/MrsEWE44/musicDownload?style=flat"></a>
- <a><img alt="GitHub forks" src="https://img.shields.io/github/forks/MrsEWE44/musicDownload?style=flat"></a>
- <a><img alt="GitHub Downloads (all assets, all releases)" src="https://img.shields.io/github/downloads/MrsEWE44/musicDownload/total"></a>
- <a><img alt="GitHub watchers" src="https://img.shields.io/github/watchers/MrsEWE44/musicDownload?style=flat"></a>
- 
+ <a href="https://github.com/dgkm520/musicDownload/releases"><img alt="GitHub Release" src="https://img.shields.io/github/v/release/dgkm520/musicDownload"></a>
+ <a><img alt="GitHub Repo stars" src="https://img.shields.io/github/stars/dgkm520/musicDownload?style=flat"></a>
+ <a><img alt="GitHub forks" src="https://img.shields.io/github/forks/dgkm520/musicDownload?style=flat"></a>
 </p>
 
 The Ultimate Music Downloader: Supports lossless audio downloads, batch downloading, one-click downloads, and playlist downloads.
 
 Enables music search and downloading from major streaming platforms—including Kugou, Kuwo, QQ Music, NetEase Cloud Music, Migu, and others—with full support for downloading lossless audio files.
 
-Based on the [musicdl](https://github.com/CharlesPikachu/musicdl) project, modified from the [musicdlgui.py](https://github.com/CharlesPikachu/musicdl/blob/master/examples/musicdlgui/musicdlgui.py) file, and then optimized the interface and functionality using AI tools.
+## Origin & Attribution (important)
+
+> This repository is a clone of **[MrsEWE44/musicDownload](https://github.com/MrsEWE44/musicDownload)** with a **Rust rewrite**.
+> The original project was modified from **[musicdl](https://github.com/CharlesPikachu/musicdl)** by **Zhenchao Jin (CharlesPikachu)**
+> (WeChat official account: Charles的皮卡丘), based on its `musicdlgui.py` example.
+>
+> - Original project author: **MrsEWE44** — https://github.com/MrsEWE44/musicDownload
+>   - Porting baseline: `master @ 4e46b11c0eec5b8f2d5947da07af0d7997005c2d` (2026-05-18)
+> - Upstream library author: **CharlesPikachu** — https://github.com/CharlesPikachu/musicdl
+>   - Porting baseline: **musicdl v2.14.2**, `@ e204b2e2c3592d577b8e8443a407a2819dc07882` (2026-11-20)
+> - License: **PolyForm Noncommercial License 1.0.0** (noncommercial use only). See [LICENSE](./LICENSE) and [NOTICE.md](./NOTICE.md).
+> - Baselines and upstream sync steps are documented in [NOTICE.md](./NOTICE.md) (an `upstream` remote is configured).
+>
+> The modules under `src-tauri/src/sources/` are source-by-source Rust ports of musicdl; all rights remain with the original author.
 
 ### Screenshots:
 
 <table align="center" border="0" cellpadding="10">
-
   <tr>
     <td align="center">
       <img src="images/1.png" width="350"><br>
@@ -43,34 +48,70 @@ Based on the [musicdl](https://github.com/CharlesPikachu/musicdl) project, modif
   </tr>
 </table>
 
-### Run Example：
+## Rust version (main)
+
+Rewritten with **Rust + Tauri 2**: much smaller installer, no Python runtime (uses the system WebView2).
+
+### Build
 
 ```bash
-# Using Python3.13
-git clone https://github.com/MrsEWE44/musicDownload.git
-cd musicDownload
+cd src-tauri
+cargo build --release
+
+# Output: src-tauri/target/release/musicdownload.exe
+```
+
+Bundle an installer (optional, requires Tauri CLI):
+
+```bash
+cargo install tauri-cli --version "^2"
+cd src-tauri
+cargo tauri build
+```
+
+### Usage
+
+1. Pick music sources (Kuwo and Kugou are checked by default), set per-source result count and save directory;
+2. Type a keyword and press Enter, or switch to "Parse playlist link" and paste a playlist URL;
+3. Check songs (or use the right-click menu to select all), choose the download scope, and click "Download selected".
+
+The default save directory is `已下载音乐/` next to the executable.
+
+### Source porting status (tested locally, Dec 2026)
+
+| Source | Status |
+|--------|--------|
+| Kuwo | Working (search / download / lyrics / cover) |
+| Kugou | Working for free tracks; VIP tracks need login and are dropped |
+| NetEase Cloud | Working for free tracks; VIP tracks are dropped |
+| Soda | Working (anonymous quality) |
+| 5sing, Joox, StreetVoice, Jamendo, Apple Music | Working (StreetVoice uses direct mp3; Apple Music is 30s preview) |
+| Migu | Anonymous listen-url API currently fails; requires login, returns 0 |
+| Qianqian | Track-link API requires login; returns 0 anonymously |
+| QQ Music | Anonymous vkey is empty (needs QIMEI/login), returns 0 |
+| Spotify / Deezer / Qobuz | Anonymous preview only; implemented, but their domains are unreachable from the test network |
+| SoundCloud | Needs client_id scraped from the site; soundcloud.com unreachable from the test network |
+| TIDAL | Anonymous API returns 401; requires an account |
+
+> Platform APIs change frequently; some sources may return no results. Failure reasons are shown after each search.
+> Spotify / Deezer / Qobuz / SoundCloud work on networks that can reach their domains (anonymous preview level).
+
+See [CHANGELOG.md](./CHANGELOG.md) for version history.
+
+## Python version (legacy, archived under `python/`)
+
+```bash
+# Requires Python 3.13
 python -m venv gqb313
 gqb313\Script\Activate.bat
-cd musicDownload
-pip install -r requirements.txt
-python musicdownload.py 
+pip install -r python/requirements.txt
+python python/musicdownload.py
 ```
 
-### Run Release Example：
+Build with PyInstaller:
 
+```bash
+cd python
+.\make_release.bat    # Windows
+bash make_release.sh  # Linux / macOS
 ```
-# Using Python3.13
-git clone https://github.com/MrsEWE44/musicDownload.git
-cd musicDownload
-python -m venv gqb313
-gqb313\Script\Activate.bat
-cd musicDownload
-pip install -r requirements.txt
-
-# If You Is Windows , Run make_release.bat
-.\make_release.bat
-
-# If You Is Linux、MacOS , Run make_release.sh
-bash make_release.sh
-```
-
